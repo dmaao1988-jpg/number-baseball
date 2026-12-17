@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>숫자야구 1:1</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root {
+    --bg: #0b0f17; --card: rgba(22, 28, 40, .72); --line: rgba(255,255,255,.08);
+    --text: #e8ecf3; --muted: #8b95a7; --accent: #34e0a1; --accent-2: #3bb2f6;
+    --ball: #f7b955; --out: #f26b6b; --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  :root { color-scheme: dark; }
+  .row { display: flex; gap: 10px; }
+  .row input { flex: 1; width: auto !important; }
+  input::placeholder { letter-spacing: normal; font-family: Pretendard, system-ui, sans-serif; font-size: 1rem; color: #5d6779; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    font-family: Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    background:
+      radial-gradient(900px 500px at 10% -10%, rgba(52,224,161,.12), transparent 60%),
+      radial-gradient(800px 500px at 110% 10%, rgba(59,178,246,.12), transparent 60%),
+      var(--bg);
+  }
+  main { max-width: 580px; margin: 0 auto; padding: 40px 18px 60px; }
+  h1 { text-align: center; margin: 0 0 6px; font-size: 2rem; font-weight: 800; letter-spacing: -.02em; }
+  h1 .title {
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  h2 { font-size: .8rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 22px 0 10px; }
+  h2:first-child { margin-top: 0; }
+  section {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    padding: 22px; margin-top: 14px; backdrop-filter: blur(12px);
+    box-shadow: 0 20px 50px rgba(0,0,0,.35);
+  }
+  label { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0; color: #c9d1de; }
+  input, select, button { font: inherit; font-size: 1rem; border-radius: 12px; }
+  input, select {
+    background: rgba(255,255,255,.04); color: var(--text); border: 1px solid var(--line);
+    padding: 10px 14px; outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  select option { background: #161c28; }
+  input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(52,224,161,.18); }
+  input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); padding: 0; }
+  #joinCode, #secretInput, #guessInput { font-family: var(--mono); letter-spacing: .25em; font-size: 1.15rem; width: 170px; }
+  button {
+    border: none; cursor: pointer; padding: 11px 20px; font-weight: 700; color: #04140d;
+    background: linear-gradient(135deg, var(--accent), #2cc7d8);
+    box-shadow: 0 6px 20px rgba(52,224,161,.25); transition: transform .1s, filter .15s;
+  }
+  button:hover:not(:disabled) { filter: brightness(1.08); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { background: #2a3242; color: #6b7588; box-shadow: none; cursor: default; }
+  #btnHost { width: 100%; margin-top: 6px; }
+  #status { text-align: center; min-height: 1.4em; color: var(--ball); margin: 8px 0 0; font-size: .95rem; }
+  #rules { text-align: center; color: var(--muted); margin: 0; font-size: .9rem; }
+  #waiting { text-align: center; color: var(--muted); }
+  .code {
+    font-family: var(--mono); font-size: 2.8rem; font-weight: 800; letter-spacing: .3em; margin: 6px 0 10px;
+    color: var(--accent); text-shadow: 0 0 24px rgba(52,224,161,.45);
+  }
+  #game > p:first-child { color: var(--muted); margin: 0; }
+  #mySecretView { font-family: var(--mono); color: var(--text); letter-spacing: .2em; }
+  #turnInfo { font-weight: 700; font-size: 1.1rem; margin: 14px 0 10px; color: var(--accent-2); }
+  #guessForm { display: flex; gap: 10px; }
+  #guessForm input { flex: 1; }
+  .boards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 20px; }
+  .boards > div { background: rgba(0,0,0,.22); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .boards h3 { font-size: .78rem; font-weight: 700; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
+  ol { margin: 0; padding: 0; list-style: none; counter-reset: n; }
+  li {
+    counter-increment: n; display: flex; align-items: center; gap: 8px; padding: 7px 0;
+    border-bottom: 1px solid var(--line); animation: pop .25s ease-out;
+  }
+  li:last-child { border-bottom: none; }
+  li::before { content: counter(n); color: #4d576a; font-size: .75rem; width: 1.2em; text-align: right; }
+  .g { font-family: var(--mono); font-weight: 700; letter-spacing: .15em; flex: 1; }
+  .pill { font-family: var(--mono); font-size: .78rem; font-weight: 800; padding: 3px 8px; border-radius: 999px; }
+  .pill.s { background: rgba(52,224,161,.15); color: var(--accent); }
+  .pill.b { background: rgba(247,185,85,.15); color: var(--ball); }
+  .pill.o { background: rgba(242,107,107,.15); color: var(--out); }
+  @keyframes pop { from { opacity: 0; transform: translateY(-4px); } }
+  #result { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); text-align: center; color: var(--muted); }
+  #resultText { font-size: 2rem; font-weight: 800; margin: 0 0 6px; color: var(--text); }
+  #oppSecret { font-family: var(--mono); color: var(--text); letter-spacing: .2em; }
+  @media (max-width: 480px) { .boards { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1><span class="ball">⚾</span> <span class="title">숫자야구 1:1</span></h1>
+  <p id="rules"></p>
+  <p id="status"></p>
+
+  <section id="lobby">
+    <h2>방 만들기</h2>
+    <label>자릿수
+      <select id="optDigits"><option value="3">3자리</option><option value="4">4자리</option></select>
+    </label>
+    <label>0 사용 <input type="checkbox" id="optZero"></label>
+    <label>진행 방식
+      <select id="optMode"><option value="turn">번갈아 공격</option><option value="race">동시에 추측</option></select>
+    </label>
+    <button id="btnHost">방 만들기</button>
+
+    <h2>방 참가하기</h2>
+    <div class="row">
+      <input id="joinCode" placeholder="방 코드 5자리" maxlength="5" autocomplete="off">
+      <button id="btnJoin">참가</button>
+    </div>
+  </section>
+
+  <section id="waiting" hidden>
+    <p>방 코드</p>
+    <div id="roomCode" class="code"></div>
+    <p>상대에게 이 코드를 알려 주세요. 접속을 기다리는 중…</p>
+  </section>
+
+  <section id="setup" hidden>
+    <h2>내 비밀 숫자 정하기</h2>
+    <div class="row">
+      <input id="secretInput" inputmode="numeric" autocomplete="off">
+      <button id="btnSecret">확정</button>
+    </div>
+  </section>
+
+  <section id="game" hidden>
+    <p>내 비밀 숫자: <b id="mySecretView"></b></p>
+    <div id="turnInfo"></div>
+    <form id="guessForm">
+      <input id="guessInput" inputmode="numeric" autocomplete="off">
+      <button id="btnGuess">추측</button>
+    </form>
+    <div class="boards">
+      <div><h3>내 추측</h3><ol id="myList"></ol></div>
+      <div><h3>상대 추측 (내 숫자)</h3><ol id="oppList"></ol></div>
+    </div>
+    <div id="result" hidden>
+      <p id="resultText"></p>
+      <p>상대의 숫자: <b id="oppSecret">?</b></p>
+      <button id="btnRematch">다시 하기</button>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const PREFIX = 'nbb-1v1-game-';
+const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+let peer, conn, isHost = false, settings = null;
+let mySecret, oppReady, myGuesses, oppGuesses, pending, over, rematchMe, rematchOpp;
+
+function show(id) { for (const s of ['lobby', 'waiting', 'setup', 'game']) $(s).hidden = s !== id; }
+function status(t) { $('status').textContent = t; }
+function send(m) { if (conn && conn.open) conn.send(m); }
+
+// ---------- 연결 ----------
+$('btnHost').onclick = () => {
+  settings = { digits: +$('optDigits').value, zero: $('optZero').checked, mode: $('optMode').value };
+  isHost = true;
+  let code = '';
+  for (let i = 0; i < 5; i++) code += ALPHA[Math.floor(Math.random() * ALPHA.length)];
+  peer = new Peer(PREFIX + code);
+  status('방 만드는 중…');
+  peer.on('open', () => { $('roomCode').textContent = code; show('waiting'); status(''); });
+  peer.on('connection', c => { if (conn) { c.close(); return; } setupConn(c); });
+  peer.on('error', e => status('연결 오류: ' + e.type));
+};
+
+$('btnJoin').onclick = () => {
+  const code = $('joinCode').value.trim().toUpperCase();
+  if (code.length !== 5) { status('방 코드 5자리를 입력하세요.'); return; }
+  peer = new Peer();
+  status('접속 중…');
+  peer.on('open', () => setupConn(peer.connect(PREFIX + code, { reliable: true })));
+  peer.on('error', e => status(e.type === 'peer-unavailable' ? '해당 방을 찾을 수 없어요.' : '연결 오류: ' + e.type));
+};
+
+function setupConn(c) {
+  conn = c;
+  conn.on('open', () => {
+    status('상대와 연결됐어요!');
+    if (isHost) { send({ t: 'settings', settings }); startRound(); }
+  });
+  conn.on('data', onData);
+  conn.on('close', () => { status('상대와 연결이 끊어졌어요. 새로고침해서 다시 시작하세요.'); over = true; update(); $('btnRematch').disabled = true; });
+}
+
+function onData(m) {
+  if (m.t === 'settings') { settings = m.settings; startRound(); }
+  else if (m.t === 'ready') { oppReady = true; update(); }
+  else if (m.t === 'guess') {
+    if (over || !mySecret) return;
+    const r = score(m.g);
+    oppGuesses.push({ g: m.g, ...r });
+    addRow('oppList', m.g, r);
+    send({ t: 'result', g: m.g, ...r });
+    checkEnd(); update();
+  }
+  else if (m.t === 'result') {
+    myGuesses.push({ g: m.g, s: m.s, b: m.b });
+    pending = false;
+    addRow('myList', m.g, m);
+    checkEnd(); update();
+  }
+  else if (m.t === 'reveal') { $('oppSecret').textContent = String(m.secret); }
+  else if (m.t === 'rematch') { rematchOpp = true; tryRematch(); }
+}
+
+// ---------- 게임 ----------
+function startRound() {
+  mySecret = null; oppReady = false; myGuesses = []; oppGuesses = [];
+  pending = false; over = false; rematchMe = false; rematchOpp = false;
+  $('rules').textContent = `${settings.digits}자리 · ${settings.zero ? '0~9' : '1~9'} · ${settings.mode === 'turn' ? '번갈아 공격 (방장 먼저)' : '동시에 추측'}`;
+  for (const id of ['secretInput', 'guessInput']) { $(id).value = ''; $(id).maxLength = settings.digits; }
+  $('myList').textContent = ''; $('oppList').textContent = '';
+  $('oppSecret').textContent = '?';
+  $('result').hidden = true;
+  $('btnRematch').disabled = false; $('btnRematch').textContent = '다시 하기';
+  show('setup');
+}
+
+function validate(v) {
+  const n = settings.digits;
+  if (!new RegExp(`^\\d{${n}}$`).test(v)) return `${n}자리 숫자를 입력하세요.`;
+  if (new Set(v).size !== n) return '같은 숫자를 두 번 쓸 수 없어요.';
+  if (!settings.zero && v.includes('0')) return '0은 쓸 수 없어요.';
+  return null;
+}
+
+function score(g) {
+  let s = 0, b = 0;
+  for (let i = 0; i < g.length; i++) {
+    if (g[i] === mySecret[i]) s++;
+    else if (mySecret.includes(g[i])) b++;
+  }
+  return { s, b };
+}
+
+function addRow(listId, g, r) {
+  const li = document.createElement('li');
+  const span = (cls, text) => { const el = document.createElement('span'); el.className = cls; el.textContent = text; li.appendChild(el); };
+  span('g', g);
+  if (r.s === 0 && r.b === 0) span('pill o', 'OUT');
+  else { if (r.s) span('pill s', `${r.s}S`); if (r.b) span('pill b', `${r.b}B`); }
+  $(listId).appendChild(li);
+}
+
+// 번갈아 공격: 방장이 먼저 쏨
+function myTurn() {
+  if (settings.mode === 'race') return true;
+  const mine = myGuesses.length + (pending ? 1 : 0), theirs = oppGuesses.length;
+  return isHost ? mine === theirs : mine < theirs;
+}
+
+function solved(list) { return list.some(x => x.s === settings.digits); }
+
+function checkEnd() {
+  const me = solved(myGuesses), opp = solved(oppGuesses);
+  if (!me && !opp) return;
+  // 번갈아 공격에서는 같은 횟수를 공격한 뒤 판정 (후공에게 마지막 기회)
+  if (settings.mode === 'turn' && myGuesses.length !== oppGuesses.length) return;
+  over = true;
+  $('resultText').textContent = me && opp ? '무승부!' : me ? '승리! 🎉' : '패배…';
+  $('result').hidden = false;
+  send({ t: 'reveal', secret: mySecret });
+}
+
+function update() {
+  const can = !over && mySecret && oppReady && !pending && myTurn();
+  $('guessInput').disabled = !can; $('btnGuess').disabled = !can;
+  let t = '';
+  if (over) t = '';
+  else if (!oppReady) t = '상대가 비밀 숫자를 정하는 중…';
+  else if (pending) t = '결과를 기다리는 중…';
+  else if (can) t = settings.mode === 'turn' ? '내 차례예요!' : '추측하세요!';
+  else t = solved(myGuesses) ? '맞혔어요! 상대의 마지막 기회…' : '상대 차례예요.';
+  $('turnInfo').textContent = t;
+  if (can) $('guessInput').focus();
+}
+
+$('btnSecret').onclick = () => {
+  const v = $('secretInput').value.trim();
+  const err = validate(v);
+  if (err) { status(err); return; }
+  mySecret = v;
+  $('mySecretView').textContent = v;
+  status('');
+  send({ t: 'ready' });
+  show('game'); update();
+};
+
+$('guessForm').onsubmit = e => {
+  e.preventDefault();
+  const v = $('guessInput').value.trim();
+  const err = validate(v);
+  if (err) { status(err); return; }
+  status('');
+  pending = true;
+  send({ t: 'guess', g: v });
+  $('guessInput').value = '';
+  update();
+};
+
+$('btnRematch').onclick = () => {
+  rematchMe = true;
+  $('btnRematch').disabled = true; $('btnRematch').textContent = '상대를 기다리는 중…';
+  send({ t: 'rematch' });
+  tryRematch();
+};
+
+function tryRematch() { if (rematchMe && rematchOpp) { status(''); startRound(); } }
+</script>
+</body>
+</html>
